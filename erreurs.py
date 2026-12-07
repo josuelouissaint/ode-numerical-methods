@@ -12,6 +12,23 @@ from scipy.integrate import solve_ivp
 
 from euler_implicite import DivergenceError
 
+import os
+
+# Dossier où sont enregistrées les figures (créé automatiquement)
+DOSSIER_FIGURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")
+
+# En dessous de ce seuil, l'erreur est dominée par les erreurs d'arrondi
+# (proche de l'epsilon machine ~2.2e-16) : on l'exclut du calcul de l'ordre.
+SEUIL_ARRONDI = 1e-13
+
+
+def afficher_figure(nom_fichier=None):
+    """Enregistre la figure courante dans figures/<nom_fichier> puis l'affiche."""
+    if nom_fichier is not None:
+        os.makedirs(DOSSIER_FIGURES, exist_ok=True)
+        plt.savefig(os.path.join(DOSSIER_FIGURES, nom_fichier), dpi=150)
+    plt.show()
+
 
 # ============================================================
 # 1. ERREUR L-INFINI (NORME INFINIE)
@@ -196,41 +213,37 @@ def _calculer_erreurs(methode, h_list, f, t0, y0, T, sol_exacte):
 
 def _ordre_observe(erreurs, h_list):
     """
-    Estime l'ordre de convergence par régression sur les deux plus petits pas valides.
-    
+    Estime l'ordre de convergence p par régression linéaire en échelle log-log.
+
     Principe :
     ----------
-    Si erreur ≈ C * h^p, alors p = log(err(h1)/err(h2)) / log(h1/h2)
-    
-    On utilise les deux plus petits pas (où l'erreur est la plus petite
-    et donc la plus fiable) pour estimer p.
-    
+    Si erreur ≈ C * h^p, alors log(erreur) = log(C) + p * log(h) :
+    p est la pente de la droite ajustée sur les points (log h, log erreur).
+
+    Les erreurs inférieures à SEUIL_ARRONDI sont exclues : à ce niveau,
+    les erreurs d'arrondi (epsilon machine) dominent l'erreur de troncature
+    et fausseraient l'estimation (c'est le cas de RK4 pour h = 0.002).
+
     Paramètres
     ----------
     erreurs : liste des erreurs (contient potentiellement des NaN)
     h_list  : liste des pas correspondants
-    
+
     Retourne
     --------
-    float : ordre estimé (ou NaN si pas assez de données valides)
+    float : ordre estimé (ou NaN si moins de 2 points exploitables)
     """
-    # Conversion en array pour faciliter les opérations vectorielles
     erreurs = np.array(erreurs, dtype=float)
     h_arr = np.array(h_list, dtype=float)
-    
-    # Filtrage des valeurs valides (erreurs finies et > 0)
-    valides = np.isfinite(erreurs) & (erreurs > 0)
-    
-    # Il faut au moins 2 points pour estimer une pente
+
+    # Points exploitables : erreur finie et au-dessus du plancher d'arrondi
+    valides = np.isfinite(erreurs) & (erreurs > SEUIL_ARRONDI)
     if valides.sum() < 2:
         return np.nan
-    
-    # On prend les deux derniers pas valides (généralement les plus petits)
-    e = erreurs[valides]
-    hh = h_arr[valides]
-    
-    # Formule de l'ordre : p = log(e1/e2) / log(h1/h2)
-    return (np.log(e[-1]) - np.log(e[-2])) / (np.log(hh[-1]) - np.log(hh[-2]))
+
+    # Pente de la droite des moindres carrés dans le plan log-log
+    pente, _ = np.polyfit(np.log(h_arr[valides]), np.log(erreurs[valides]), 1)
+    return pente
 
 
 # ============================================================
@@ -238,7 +251,7 @@ def _ordre_observe(erreurs, h_list):
 # ============================================================
 
 def trace_convergence(methodes, h_list, f, t0, y0, T,
-                       sol_exacte=None, titre="Convergence"):
+                       sol_exacte=None, titre="Convergence", fichier=None):
     """
     Trace la courbe de convergence log-log pour chaque méthode.
     
@@ -263,6 +276,7 @@ def trace_convergence(methodes, h_list, f, t0, y0, T,
     f, t0, y0, T : paramètres du problème
     sol_exacte : fonction de solution exacte (None → référence numérique)
     titre      : titre du graphique
+    fichier    : nom du fichier PNG à enregistrer dans figures/ (optionnel)
     """
     plt.figure(figsize=(8, 6))
 
@@ -302,7 +316,7 @@ def trace_convergence(methodes, h_list, f, t0, y0, T,
     plt.grid(True, which='both', linestyle='--', alpha=0.7)  # grille majeure et mineure
     plt.legend(fontsize=11)
     plt.tight_layout()
-    plt.show()
+    afficher_figure(fichier)
 
 
 # ============================================================

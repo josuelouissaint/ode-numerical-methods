@@ -30,7 +30,7 @@ from problemes import (
     energie_oscillateur,# fonction qui calcule l'énergie mécanique
 )
 
-from erreurs import trace_convergence, tableau_erreurs, solution_reference
+from erreurs import trace_convergence, tableau_erreurs, solution_reference, afficher_figure
 # trace_convergence : graphe log-log des erreurs en fonction du pas
 # tableau_erreurs : affiche un tableau récapitulatif des erreurs
 # solution_reference : intégrateur RK45 de SciPy pour la référence
@@ -77,7 +77,8 @@ trace_convergence(
     t0, y0_radio, T,
     sol_exacte=lambda t: sol_radioactive(t, y0_radio),
     # lambda qui appelle la solution exacte en passant y0_radio
-    titre="Convergence - Decroissance radioactive"
+    titre="Convergence - Decroissance radioactive",
+    fichier="convergence_radioactive.png"
 )
 
 # Affiche un tableau numérique des erreurs pour chaque pas et chaque méthode
@@ -113,7 +114,12 @@ plt.figure(figsize=(10, 6))          # figure avec taille adaptée
 
 # 1) Euler explicite → instable pour ce pas (oscillations divergentes)
 t_expl, y_expl = euler_explicite(f_raide, t0, y0_raide, T, N_modere)
-plt.plot(t_expl, y_expl, 'o-', label=f"Euler explicite (h={h_modere})",
+# On ne trace la solution explicite que jusqu'à sa sortie de la fenêtre
+# [-3, 3] : au-delà, elle oscille et explose (jusqu'à ~1e301)
+hors_fenetre = np.nonzero(np.abs(y_expl) > 3)[0]
+n_fin = hors_fenetre[0] + 1 if hors_fenetre.size else len(t_expl)
+plt.plot(t_expl[:n_fin], y_expl[:n_fin], 'o-',
+         label=f"Euler explicite (h={h_modere}) - diverge",
          markersize=4, linewidth=2)
 
 # 2) Euler implicite avec Newton (stable même avec grand pas)
@@ -131,10 +137,13 @@ plt.plot(t_ref, y_ref, 'k-', label='Reference RK45', linewidth=2, alpha=0.7)
 plt.xlabel('t (temps)', fontsize=12)
 plt.ylabel('y(t)', fontsize=12)
 plt.title("Comparaison Euler explicite vs implicite - Probleme raide", fontsize=14)
+# Euler explicite explose (jusqu'à ~1e301) : on limite l'axe vertical
+# pour que les solutions stables restent lisibles
+plt.ylim(-3, 3)
 plt.legend(fontsize=11)
 plt.grid(True, alpha=0.3)            # grille légère
 plt.tight_layout()                   # ajuste les marges
-plt.show()                           # affiche la figure (bloque selon l'environnement)
+afficher_figure("probleme_raide.png")
 
 # ----------------------------------------------
 # Petit test pédagogique sur la méthode du point fixe
@@ -197,7 +206,7 @@ plt.title("Conservation d'energie - Oscillateur harmonique", fontsize=14)
 plt.legend(fontsize=11)
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
-plt.show()
+afficher_figure("energie_oscillateur.png")
 
 print(f"Energie initiale : {E_ref[0]:.6f}")  # affiche la valeur de référence
 
