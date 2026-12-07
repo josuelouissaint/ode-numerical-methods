@@ -213,6 +213,10 @@ def _newton(f, tn1, yn, h, tol, max_iter):
     Retourne
     --------
     y_{n+1} (solution convergée)
+
+    Lève
+    ----
+    DivergenceError : si Newton ne converge pas en max_iter itérations
     """
     # Détection du cas scalaire vs vectoriel
     scalaire = not hasattr(yn, '__len__')
@@ -241,12 +245,22 @@ def _newton(f, tn1, yn, h, tol, max_iter):
         # Mise à jour de la solution
         y = y + dy
 
+        # Garde-fou : l'itération a produit des valeurs non finies
+        if not np.all(np.isfinite(y)):
+            raise DivergenceError(
+                f"Newton a diverge (valeurs non finies) a t={tn1:.4f}."
+            )
+
         # Test de convergence sur la norme de dy
         if np.linalg.norm(dy) < tol:
-            break
+            # Retourne un scalaire si c'était un scalaire, sinon un array
+            return y[0] if scalaire else y
 
-    # Retourne un scalaire si c'était un scalaire, sinon un array
-    return y[0] if scalaire else y
+    # Si on sort de la boucle sans avoir convergé
+    raise DivergenceError(
+        f"Newton n'a pas converge en {max_iter} iterations a t={tn1:.4f}, "
+        f"|dy| final = {np.linalg.norm(dy):.3e}."
+    )
 
 
 def _jacobienne_approx(f, t, y, h, scalaire, eps=1e-7):
